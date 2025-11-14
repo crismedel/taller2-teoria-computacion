@@ -1,135 +1,122 @@
-import time
-import random
-import sys
+import tkinter as tk
+from tkinter import filedialog, END, BOTH, RIGHT, LEFT, Y, SUNKEN, W, X
+import tkinter.ttk as ttk
 
-# --- Implementación de Algoritmos ---
+# Importamos la función principal de la lógica
+try:
+    from analizador_logica import analyze_java_file
+except ImportError:
+    print("Error: No se pudo encontrar el archivo 'analizador_logica.py'")
+    print("Asegúrate de que 'analizador_logica.py' y 'main.py' estén en la misma carpeta.")
+    exit()
 
-def ordenamiento_burbuja(arr):
-    """
-    Algoritmo de Ordenamiento Burbuja.
-    Complejidad Teórica:
-    - Tiempo: O(n^2)
-    - Espacio: O(1)
-    """
-    n = len(arr)
-    # Creamos una copia para no modificar la lista original
-    arr_copia = list(arr) 
-    for i in range(n):
-        intercambio = False
-        for j in range(0, n-i-1):
-            if arr_copia[j] > arr_copia[j+1]:
-                arr_copia[j], arr_copia[j+1] = arr_copia[j+1], arr_copia[j]
-                intercambio = True
-        if not intercambio:
-            break
-    return arr_copia
+# ==============================
+#  INTERFAZ GRÁFICA (TKINTER + TABS)
+# ==============================
 
-def merge_sort(arr):
-    """
-    Algoritmo de Ordenamiento MergeSort.
-    Complejidad Teórica:
-    - Tiempo: O(n log n)
-    - Espacio: O(n) (por los arreglos auxiliares)
-    """
-    # Creamos una copia para no modificar la lista original
-    arr_copia = list(arr) 
+def create_gui():
+    root = tk.Tk()
+    root.title("Analizador Sintáctico LL(1) para Subconjunto de Java")
+    root.geometry("1000x700")
+
+    # Frame superior con botones
+    top_frame = tk.Frame(root)
+    top_frame.pack(fill=X, padx=10, pady=10)
+
+    label = tk.Label(top_frame, text="Archivo:")
+    label.pack(side=LEFT, padx=(0, 5))
     
-    if len(arr_copia) > 1:
-        mid = len(arr_copia) // 2
-        L = arr_copia[:mid]
-        R = arr_copia[mid:]
+    file_label_text = tk.StringVar()
+    file_label_text.set("Ningún archivo seleccionado")
+    file_label = tk.Label(top_frame, textvariable=file_label_text, relief=SUNKEN, anchor=W, width=40)
+    file_label.pack(side=LEFT, fill=X, expand=True, padx=5)
 
-        merge_sort(L)
-        merge_sort(R)
-
-        i = j = k = 0
-        while i < len(L) and j < len(R):
-            if L[i] < R[j]:
-                arr_copia[k] = L[i]
-                i += 1
-            else:
-                arr_copia[k] = R[j]
-                j += 1
-            k += 1
-
-        while i < len(L):
-            arr_copia[k] = L[i]
-            i += 1
-            k += 1
-
-        while j < len(R):
-            arr_copia[k] = R[j]
-            j += 1
-            k += 1
-    return arr_copia
-
-def ordenamiento_nativo(arr):
-    """
-    Algoritmo de Ordenamiento nativo de Python (Timsort).
-    Complejidad Teórica:
-    - Tiempo: O(n log n)
-    - Espacio: O(n) en el peor caso
-    """
-    arr_copia = list(arr)
-    arr_copia.sort()
-    return arr_copia
-
-# --- Módulo de Pruebas (Evidencia Empírica) ---
-
-def generar_lista_aleatoria(tamano):
-    """Genera una lista de números aleatorios de un tamaño dado."""
-    return [random.randint(0, 10000) for _ in range(tamano)]
-
-def medir_tiempo(algoritmo, datos):
-    """Mide el tiempo de ejecución de una función de ordenamiento."""
-    # sys.getsizeof(datos) podría usarse para un análisis simple de espacio
+    browse_button = tk.Button(top_frame, text="Examinar...", width=15)
+    browse_button.pack(side=LEFT, padx=5)
     
-    inicio = time.perf_counter() # Inicia el contador
-    algoritmo(datos)             # Ejecuta el algoritmo
-    fin = time.perf_counter()    # Detiene el contador
-    
-    return fin - inicio
+    # --- ¡NUEVO BOTÓN! ---
+    clear_button = tk.Button(top_frame, text="Limpiar", width=10)
+    clear_button.pack(side=LEFT, padx=5)
 
-def ejecutar_comparacion(tamanos_de_entrada):
-    """
-    Ejecuta la comparación para los algoritmos y tamaños de entrada dados.
-    Esta es la función principal para la "Evidencia empírica"[cite: 245].
-    """
-    
-    algoritmos = {
-        "Burbuja (O(n^2))": ordenamiento_burbuja,
-        "MergeSort (O(n log n))": merge_sort,
-        "Nativo Python (Timsort)": ordenamiento_nativo
-    }
-    
-    # Imprime la cabecera de la tabla de resultados
-    print(f"{'Tamaño (N)':<12} | {'Burbuja':<20} | {'MergeSort':<20} | {'Nativo Python':<20}")
-    print("-" * 78)
+    # Notebook (pestañas)
+    notebook = ttk.Notebook(root)
+    notebook.pack(fill=BOTH, expand=True, padx=10, pady=(0, 10))
 
-    # Ejecuta pruebas para cada tamaño
-    for n in tamanos_de_entrada:
-        datos = generar_lista_aleatoria(n)
-        
-        # Guardar tiempos
-        tiempos = {}
-        for nombre, func in algoritmos.items():
-            tiempo_ejecucion = medir_tiempo(func, datos)
-            tiempos[nombre] = tiempo_ejecucion
-        
-        # Imprime los resultados de esta iteración
-        print(f"{n:<12} | {tiempos['Burbuja (O(n^2))']:<20.6f} | {tiempos['MergeSort (O(n log n))']:<20.6f} | {tiempos['Nativo Python (Timsort)']:<20.6f}")
+    # Helper para crear una pestaña con Text + Scrollbar
+    def create_tab(title):
+        frame = tk.Frame(notebook)
+        text = tk.Text(frame, wrap="word", font=("Consolas", 10))
+        text.pack(side=LEFT, fill=BOTH, expand=True)
+        scrollbar = tk.Scrollbar(frame)
+        scrollbar.pack(side=RIGHT, fill=Y)
+        text.config(yscrollcommand=scrollbar.set)
+        scrollbar.config(command=text.yview)
+        notebook.add(frame, text=title)
+        return text
 
-# --- Ejecución Principal ---
+    text_summary = create_tab("Resumen")
+    text_tokens = create_tab("Tokens")
+    text_trace = create_tab("Trazas")
+    text_grammar = create_tab("Gramática")
+    text_first_follow = create_tab("FIRST/FOLLOW")
+    text_table = create_tab("Tabla LL(1)")
+    
+    # --- ¡NUEVA PESTAÑA AÑADIDA! ---
+    text_afd = create_tab("AFD Léxico")
+    
+    # Lista de todos los widgets de texto para limpiarlos
+    # --- (Se añade text_afd a la lista) ---
+    text_widgets = [text_summary, text_tokens, text_trace,
+                    text_grammar, text_first_follow, text_table, text_afd]
+
+    def seleccionar_archivo():
+        file_path = filedialog.askopenfilename(
+            title="Seleccionar archivo Java",
+            filetypes=[("Archivos Java", "*.java"), ("Todos los archivos", "*.*")]
+        )
+        if file_path:
+            # Actualizar etiqueta
+            file_label_text.set(file_path.split('/')[-1])
+            
+            # Analizar
+            data = analyze_java_file(file_path)
+
+            # Limpiar cada pestaña
+            for widget in text_widgets:
+                widget.delete(1.0, END)
+
+            # Cargar contenido en cada pestaña
+            text_summary.insert(END, data["summary"])
+            text_tokens.insert(END, data["tokens"])
+            text_trace.insert(END, data["trace"])
+            text_grammar.insert(END, data["grammar"])
+            text_first_follow.insert(END, data["first_follow"])
+            text_table.insert(END, data["parse_table"])
+            
+            # --- ¡SE AÑADE EL AFD A LA NUEVA PESTAÑA! ---
+            text_afd.insert(END, data["afd"])
+
+            # Mostrar primero la pestaña de resumen
+            notebook.select(text_summary.master)
+
+    # --- ¡NUEVA FUNCIÓN! ---
+    def limpiar_pantalla():
+        file_label_text.set("Ningún archivo seleccionado")
+        for widget in text_widgets:
+            widget.delete(1.0, END)
+        # Opcional: volver a la pestaña de resumen
+        notebook.select(text_summary.master)
+        text_summary.insert(END, "Pantalla limpiada. Seleccione un nuevo archivo.")
+
+
+    browse_button.config(command=seleccionar_archivo)
+    clear_button.config(command=limpiar_pantalla) # Conectar el botón
+
+    root.mainloop()
+
+# ==============================
+#  PROGRAMA PRINCIPAL
+# ==============================
 
 if __name__ == "__main__":
-    # Define los tamaños de 'n' para probar la escalabilidad
-    # Empezamos con tamaños pequeños para Burbuja, ya que es muy lento
-    tamanos = [100, 500, 1000, 2000, 5000] 
-    
-    print("Iniciando análisis de complejidad empírico...")
-    print(f"Probando con tamaños: {tamanos}\n")
-    
-    ejecutar_comparacion(tamanos)
-    
-    print("\nAnálisis completado.")
-    print("NOTA: Los tiempos están en segundos.")
+    create_gui()
